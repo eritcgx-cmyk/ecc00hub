@@ -125,7 +125,9 @@ const ask = (o) => gate.session(client, { robloxId: "1", hwid: "pc-a", placeId: 
   a.strictEqual(buildFor(s, "mm2", false), null, "sealed Panda game hides its link");
   a.strictEqual(buildFor({ ...s, sealed: {} }, "mm2", false), "https://vault.pandauth.com/vss/a", "unsealed still gets it");
   a.strictEqual(buildFor({ ...s, sealed: { all: true } }, "mm2", false), null, "seal all");
-  a.strictEqual(buildFor(s, "da_hood", false), "https://api.jnkie.com/x", "JNKIE link still handed out");
+  a.strictEqual(buildFor(s, "da_hood", false), "https://api.jnkie.com/x", "unsealed JNKIE link handed out");
+  a.strictEqual(buildFor({ ...s, sealed: { da_hood: true } }, "da_hood", false), null, "sealed JNKIE game hides its link");
+  a.strictEqual(buildFor({ ...s, sealed: { all: true } }, "da_hood", false), null, "seal all covers JNKIE too");
   a.strictEqual(buildFor(s, "da_hood", true), null, "testers skip JNKIE");
   console.log("seal ok");
 }

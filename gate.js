@@ -226,7 +226,7 @@ async function session(client, b) {
     left: ends ? Math.max(0, ends - Math.floor(Date.now() / 1000)) : null, // seconds until the key runs out: the loader stops then
     // Luraph-protected build (Panda Vault or JNKIE), handed over only once the gate has passed
     // ...except JNKIE builds for testers: JNKIE only takes real JNKIE keys, so testers get the sealed Blob copy
-    // ...and sealed Panda games never get their link at all: eccohub.xyz/api/load serves its private copy for the ticket
+    // ...and sealed games (Panda or JNKIE) never get their link at all: eccohub.xyz/api/load serves it for the ticket
     build: buildFor(s, game.key, tester),
     // ff: premium features staff made free (/freefeature); /api/load serves those modules to this ticket too
     ticket: ticket({ g: game.key, f: game.file, p: premium ? 1 : 0, b: premium || tier === "basic+" ? 1 : 0, r: robloxId, ff: (store.data.freeFeatures || {})[game.key] || [] }),
@@ -236,7 +236,8 @@ async function session(client, b) {
 function buildFor(s, key, tester) {
   const link = s.build[key] || null;
   const isJnkie = /^https:\/\/api\.jnkie\.com\//.test(link || "");
-  if (isJnkie) return tester ? null : link; // JNKIE checks its own key, so its link is safe to hand out
+  if (isJnkie && tester) return null; // JNKIE only takes real JNKIE keys
+  // sealed (Panda and JNKIE alike): the link never reaches the player; eccohub.xyz/api/load serves it for the ticket
   return s.sealed?.[key] || s.sealed?.all ? null : link;
 }
 
