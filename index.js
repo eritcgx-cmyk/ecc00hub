@@ -581,7 +581,12 @@ const buildCmds = () => [
     .addStringOption((o) => o.setName("improved").setDescription("[*] Improved, separated by ; or \\n"))
     .addStringOption((o) => o.setName("fixed").setDescription("[!] Fixed, separated by ; or \\n"))
     .addStringOption((o) => o.setName("removed").setDescription("[-] Removed, separated by ; or \\n"))
-    .addStringOption((o) => o.setName("private").setDescription("ECC00 Private-only additions, separated by ; or \\n"))
+    .addStringOption((o) => o.setName("basic").setDescription("Basic+ [+] added, separated by ; or \\n"))
+    .addStringOption((o) => o.setName("basic_improved").setDescription("Basic+ [*] improved, separated by ; or \\n"))
+    .addStringOption((o) => o.setName("basic_fixed").setDescription("Basic+ [!] fixed, separated by ; or \\n"))
+    .addStringOption((o) => o.setName("private").setDescription("ECC00 Private [+] added, separated by ; or \\n"))
+    .addStringOption((o) => o.setName("private_improved").setDescription("ECC00 Private [*] improved, separated by ; or \\n"))
+    .addStringOption((o) => o.setName("private_fixed").setDescription("ECC00 Private [!] fixed, separated by ; or \\n"))
     .addChannelOption(chanOpt).addStringOption(pingOpt),
   new SlashCommandBuilder().setName("notify").setDescription("Send an in-game notification to everyone running ECC00").setDefaultMemberPermissions(staff)
     .addStringOption((o) => o.setName("message").setDescription("Plain text, up to 200 characters").setRequired(true).setMaxLength(200))
@@ -667,11 +672,13 @@ function updateEmbed(key, version, type, get) {
   const v = String(version).trim();
   const rowsOf = (opt, mark) => lines(get(opt) || "").map((t) => [mark, t]);
   const rows = [...rowsOf("added", "+"), ...rowsOf("improved", "*"), ...rowsOf("fixed", "!"), ...rowsOf("removed", "-")];
-  const priv = rowsOf("private", "+");
-  if (!rows.length && !priv.length) return null;
+  // tier sections: Basic+ and ECC00 Private, each with added / improved / fixed
+  const tier = (k) => [...rowsOf(k, "+"), ...rowsOf(`${k}_improved`, "*"), ...rowsOf(`${k}_fixed`, "!")];
+  const basic = tier("basic"), priv = tier("private");
+  if (!rows.length && !basic.length && !priv.length) return null;
   const e = tracker.releaseEmbed(brand, {
     title: `${name} ${type === "release" ? "Release" : "Update"}`,
-    from: store.data.versions[key], to: v, rows, extra: [["ECC00 Private", priv]],
+    from: store.data.versions[key], to: v, rows, extra: [["Basic+", basic], ["ECC00 Private", priv]],
   }).setThumbnail(LOGO);
   store.data.versions[key] = v; // next /update for this game shows "this -> new"
   // the in-game Info tab shows this too (GET /api/changelog/<key>)
