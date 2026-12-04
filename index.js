@@ -546,6 +546,7 @@ const buildCmds = () => [
   new SlashCommandBuilder().setName("tempkeys").setDescription("List premium users on a timed key").setDefaultMemberPermissions(staff)
     .addUserOption((o) => o.setName("revoke").setDescription("Revoke this user's timed premium")),
   new SlashCommandBuilder().setName("games").setDescription("Show every supported game"),
+  new SlashCommandBuilder().setName("website").setDescription("Link to the ECC00 Hub website"),
   new SlashCommandBuilder().setName("features").setDescription("Every game's features, by plan (Basic, Basic+, ECC00 Private)"),
   new SlashCommandBuilder().setName("gamesboard").setDescription("Post a games list that keeps itself up to date").setDefaultMemberPermissions(staff)
     .addChannelOption(chanOpt),
@@ -600,7 +601,8 @@ const buildCmds = () => [
     .addStringOption((o) => o.setName("footer").setDescription("Footer text"))
     .addChannelOption(chanOpt).addStringOption(pingOpt),
   new SlashCommandBuilder().setName("ticket").setDescription("Post the support ticket panel").setDefaultMemberPermissions(staff)
-    .addChannelOption(chanOpt),
+    .addChannelOption(chanOpt)
+    .addChannelOption((o) => o.setName("category").setDescription("Category new tickets open under (deletes the old Tickets category)").addChannelTypes(ChannelType.GuildCategory)),
   new SlashCommandBuilder().setName("faq").setDescription("Script & key-system FAQ").setDefaultMemberPermissions(staff)
     .addSubcommand((s) => s.setName("post").setDescription("Post the FAQ (one forum thread each, or one embed in a text channel)")
       .addChannelOption((o) => o.setName("channel").setDescription("Forum or text channel").setRequired(true).addChannelTypes(ChannelType.GuildForum, ChannelType.GuildText)))
@@ -793,6 +795,10 @@ async function onCommand(i) {
     case "games":
       return i.reply({ embeds: [gamesEmbed()] });
 
+    case "website":
+      return i.reply({ embeds: [brand(new EmbedBuilder()).setTitle("ECC00 Hub").setURL("https://eccohub.xyz")
+        .setDescription("Scripts, keys and the loader — all at **[eccohub.xyz](https://eccohub.xyz)**").setImage(LOGO)] });
+
     case "features":
       return i.reply({ ephemeral: true, embeds: [featuresEmbed()], components: [featuresMenu()] });
 
@@ -874,13 +880,24 @@ async function onCommand(i) {
 
     case "ticket": {
       const ch = o.getChannel("channel") || i.channel;
+      const cat = o.getChannel("category");
+      if (cat) {
+        store.data.ticketCategory = cat.id;
+        await store.save();
+        // auto on new panel: delete the old auto-created Tickets category and every channel in it
+        const old = i.guild.channels.cache.find((c) => c.type === ChannelType.GuildCategory && c.name === "Tickets" && c.id !== cat.id);
+        if (old) {
+          for (const child of old.children.cache.values()) await child.delete().catch(() => {});
+          await old.delete().catch(() => {});
+        }
+      }
       await ch.send({
         embeds: [brand(new EmbedBuilder()).setTitle("Support").setThumbnail(LOGO)
           .setDescription("Need help with a script, your key or a purchase? Open a ticket and staff will reply in a private channel.")],
         components: [new ActionRowBuilder().addComponents(
           new ButtonBuilder().setCustomId("ticket:open").setLabel("Open Ticket").setStyle(ButtonStyle.Primary))],
       });
-      return reply(i, { content: `Ticket panel posted in ${ch}.` });
+      return reply(i, { content: `Ticket panel posted in ${ch}.${cat ? ` New tickets open under ${cat}.` : ""}` });
     }
 
     case "faq": {
@@ -1031,7 +1048,8 @@ async function openTicket(i, action) {
   const open = guild.channels.cache.find((c) => c.topic === `ticket:${i.user.id}`);
   if (open) return reply(i, { content: `You already have a ticket: ${open}` });
   await reply(i, { content: "Opening your ticket. You'll be pinged in it." }); // answered now: making the channel can be slow
-  let cat = guild.channels.cache.find((c) => c.type === ChannelType.GuildCategory && c.name === "Tickets");
+  let cat = store.data.ticketCategory ? guild.channels.cache.get(store.data.ticketCategory) : null;
+  if (!cat) cat = guild.channels.cache.find((c) => c.type === ChannelType.GuildCategory && c.name === "Tickets");
   if (!cat) {
     cat = await guild.channels.create({ name: "Tickets", type: ChannelType.GuildCategory,
       permissionOverwrites: [{ id: guild.roles.everyone.id, deny: [PermissionFlagsBits.ViewChannel] }] });

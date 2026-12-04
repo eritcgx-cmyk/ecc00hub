@@ -2,7 +2,7 @@
 // #ecc00-data channel the bot creates for itself.
 const { ChannelType, PermissionFlagsBits, AttachmentBuilder } = require("discord.js");
 
-const data = { games: [], removed: [], freePremium: {}, freeFeatures: {}, versions: {}, logChannel: null, gamesBoard: null };
+const data = { games: [], removed: [], freePremium: {}, freeFeatures: {}, versions: {}, logChannel: null, gamesBoard: null, ticketCategory: null };
 let msg = null;
 // the home server is the one with #ecc00-data: if the bot is ever added to a second server, data still loads from here
 const home = (client) => client.guilds?.cache.find((g) => g.channels.cache.some((c) => c.name === "ecc00-data")) || client.guilds?.cache.first();
