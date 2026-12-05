@@ -547,6 +547,7 @@ const buildCmds = () => [
     .addUserOption((o) => o.setName("revoke").setDescription("Revoke this user's timed premium")),
   new SlashCommandBuilder().setName("games").setDescription("Show every supported game"),
   new SlashCommandBuilder().setName("website").setDescription("Link to the ECC00 Hub website"),
+  new SlashCommandBuilder().setName("executors").setDescription("Every executor ECC00 supports"),
   new SlashCommandBuilder().setName("features").setDescription("Every game's features, by plan (Basic, Basic+, ECC00 Private)"),
   new SlashCommandBuilder().setName("gamesboard").setDescription("Post a games list that keeps itself up to date").setDefaultMemberPermissions(staff)
     .addChannelOption(chanOpt),
@@ -798,6 +799,14 @@ async function onCommand(i) {
     case "website":
       return i.reply({ embeds: [brand(new EmbedBuilder()).setTitle("ECC00 Hub").setURL("https://eccohub.xyz")
         .setDescription("Scripts, keys and the loader — all at **[eccohub.xyz](https://eccohub.xyz)**").setImage(LOGO)] });
+
+    case "executors":
+      return i.reply({ embeds: [brand(new EmbedBuilder()).setTitle("Supported Executors").setThumbnail(LOGO)
+        .setDescription("ECC00 Hub runs on every major executor — **PC, Mac and Mobile**.\nAny executor with a full API (loadstring + hookfunction) works.")
+        .addFields(
+          { name: "💻 Internal (PC)", value: "Synapse Z\nWave\nRonix\nSeliware\nVelocity\nZenith\nAWP.gg\nSolara\nXeno", inline: true },
+          { name: "🍎 Mac", value: "Macsploit\nHydrogen\nRonix\nOpiumware", inline: true },
+          { name: "📱 Mobile (Android / iOS)", value: "Delta\nCodex\nArceus X\nHydrogen\nFluxus\nCryptic\nTrigon", inline: true })] });
 
     case "features":
       return i.reply({ ephemeral: true, embeds: [featuresEmbed()], components: [featuresMenu()] });
