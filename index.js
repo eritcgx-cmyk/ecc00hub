@@ -30,6 +30,7 @@ const tracker = require("./tracker");
 const gate = require("./gate");
 const changelog = require("./changelog");
 const lazy = require("./lazy");
+const invites = require("./invites");
 
 const { DISCORD_BOT_TOKEN, PORT = 10000 } = process.env;
 const PUBLIC_URL = (process.env.PUBLIC_URL || "").replace(/\/$/, ""); // this service's own https url
@@ -271,7 +272,7 @@ app.post("/api/admin", express.json({ limit: "4kb" }), async (req, res) => {
   if (action !== "show") await store.save();
   res.json({ ...g, linked: gate.links.size, games: gate.gameList().map((x) => x.key),
     saved: { games: store.data.games.map((x) => x.name), removed: store.data.removed, versions: store.data.versions,
-      freePremium: Object.keys(store.data.freePremium), logChannel: Boolean(store.data.logChannel) } });
+      freePremium: Object.keys(store.data.freePremium), logChannel: store.data.logChannel ? `#${client.channels.cache.get(store.data.logChannel)?.name || store.data.logChannel}` : null } });
 });
 app.get("/health/jnkie", (req, res) => limited(req, "jnkie", 5, 60_000) ? res.status(429).json({ ok: false }) : jnkie.ping()
   .then((services) => res.json({ ok: true, services }))
@@ -280,7 +281,7 @@ app.get("/health/jnkie", (req, res) => limited(req, "jnkie", 5, 60_000) ? res.st
 // ---------------------------------------------------------------- shared bits
 // GuildMessages + MessageContent read phrases typed in the verify channel; GuildMembers sees people leave.
 // MessageContent and GuildMembers are "privileged": they must be switched on in the Discord Developer Portal.
-const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMembers],
+const client = new Client({ intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent, GatewayIntentBits.GuildMembers, GatewayIntentBits.GuildInvites],
   rest: { rejectOnRateLimit: (d) => d.route.startsWith("/webhooks") && d.retryAfter > 10_000 } }); // fail loudly, never wait for hours
 client.rest.on("rateLimited", (d) => console.error("rate limited:", d.method, d.route, d.retryAfter + "ms", d.scope, d.global ? "global" : ""));
 const UNIVERSAL = `loadstring(game:HttpGet("${HUB_LOADER}"))()`;
@@ -535,7 +536,7 @@ const gateChoices = () => [{ name: "Loader (default)", value: "loader" }, { name
 const buildCmds = () => [
   new SlashCommandBuilder().setName("panel").setDescription("Post a panel").setDefaultMemberPermissions(staff)
     .addStringOption((o) => o.setName("type").setDescription("Which panel").setRequired(true)
-      .addChoices({ name: "Control panel", value: "control" }, { name: "Get key", value: "getkey" }, { name: "Prices & FAQ", value: "prices" })),
+      .addChoices({ name: "Control panel", value: "control" }, { name: "Get key", value: "getkey" }, { name: "Prices & FAQ", value: "prices" }, { name: "Invite rewards", value: "invites" })),
   new SlashCommandBuilder().setName("generatekey").setDescription("Make keys people redeem in the panel").setDefaultMemberPermissions(staff)
     .addStringOption((o) => o.setName("plan").setDescription("Plan").setRequired(true)
       .addChoices({ name: "Free", value: "free" }, { name: "Basic+", value: "basic+" }, { name: "Premium", value: "premium" }))
@@ -754,7 +755,7 @@ async function onCommand(i) {
     }
     case "panel":
       await i.deferReply({ ephemeral: true }); // the banner upload can take a few seconds
-      await i.channel.send({ control: controlPanel, getkey: getKeyPanel, prices: pricesPanel }[o.getString("type")]());
+      await i.channel.send({ control: controlPanel, getkey: getKeyPanel, prices: pricesPanel, invites: invites.panel }[o.getString("type")]());
       return reply(i, { content: "Panel posted." });
 
     case "generatekey": {
@@ -1095,8 +1096,14 @@ async function openTicket(i, action) {
   i.editReply(`Ticket opened: ${ch}`).catch(() => {}); // nice to have, the ping is what counts
 }
 
+invites.init({ brand, LOGO, jnkie, premiumRole, verifyChannel: () => gate.settings().verifyChannel });
+gate.setOnLinked(invites.onLinked);
+
 client.on(Events.MessageCreate, (m) => gate.onMessage(m).catch((e) => console.error("verify:", e.message)));
-client.on(Events.GuildMemberRemove, gate.onLeave);
+client.on(Events.GuildMemberRemove, (m) => { gate.onLeave(m); invites.onLeave(m); });
+client.on(Events.GuildMemberAdd, (m) => invites.onJoin(m));
+client.on(Events.InviteCreate, invites.onCreate);
+client.on(Events.InviteDelete, invites.onDelete);
 
 client.on(Events.InteractionCreate, async (i) => {
   lazy(i);
@@ -1111,6 +1118,7 @@ client.on(Events.InteractionCreate, async (i) => {
     if (i.isModalSubmit() && i.customId === "redeem") return await redeemModal(i);
     if (i.isButton() && i.customId.startsWith("paid:")) return await paidButton(i, i.customId.slice(5));
     if (i.isButton() && i.customId.startsWith("ticket:")) return await ticketButton(i, i.customId.slice(7));
+    if (i.isButton() && i.customId.startsWith("inv:")) return await invites.button(i, i.customId.slice(4));
   } catch (e) {
     console.error("interaction:", what, e.code || "", e.message); // 40060/10062 = another copy of the bot answered first
     if (i.isRepliable()) reply(i, { content: "Something broke: " + e.message }).catch((x) => console.error("error reply:", what, x.message));
@@ -1152,6 +1160,7 @@ client.once(Events.ClientReady, async () => {
   try { await store.load(client); } catch (e) { console.error("store load:", e.message); }
   try { await changelog.load(client); } catch (e) { console.error("changelog load:", e.message); }
   try { await gate.load(client); } catch (e) { console.error("gate load:", e.message); }
+  try { await invites.load(store.home(client)); } catch (e) { console.error("invites load:", e.message); }
   await registerCommands();
   applyStatus();
   setInterval(applyStatus, 60_000);

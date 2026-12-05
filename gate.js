@@ -255,9 +255,13 @@ async function onMessage(m) {
   }
   pending.delete(phrase);
   await saveLink(p.robloxId, m.author.id, p.hwid);
+  if (onLinked) onLinked(m.author.id).catch((e) => console.error("on linked:", e.message));
   const r = await m.channel.send(`${m.author}, you're linked. Go back to Roblox, the loader opens by itself.`).catch(() => null);
   if (r) setTimeout(() => r.delete().catch(() => {}), 8000);
 }
+
+let onLinked = null; // invites.js: a link is what makes an invite count
+const setOnLinked = (f) => { onLinked = f; };
 
 const onLeave = (member) => { const n = dropLinksOf(member.id); if (n) console.log(`[gate] ${member.id} left, dropped ${n} links`); };
 
@@ -266,4 +270,4 @@ const gameList = () => [...games.byKey.values()];
 // gate.test.js swaps in a fake db channel and game list
 const _setForTest = (db, list) => { dbChannel = db; games = { byPlace: new Map(list.flatMap((g) => g.places.map((p) => [String(p), g]))), byKey: new Map(list.map((g) => [g.key, g])) }; };
 
-module.exports = { buildFor, _setForTest, load, session, onMessage, onLeave, settings, isBound, resetBind, dropLinksOf, refreshGames, gameList, links, lastSeen, MODES };
+module.exports = { setOnLinked, buildFor, _setForTest, load, session, onMessage, onLeave, settings, isBound, resetBind, dropLinksOf, refreshGames, gameList, links, lastSeen, MODES };
