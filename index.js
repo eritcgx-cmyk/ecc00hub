@@ -804,18 +804,17 @@ async function onCommand(i) {
       await i.deferReply(); // WEAO fetch can take a second
       let list;
       try { list = await tracker.exploits(); } catch { return i.editReply({ content: "Couldn't reach WEAO, try again in a minute." }); }
-      // internal PC, Mac and mobile only; drop out-of-date ones. WEAO tags free Windows executors (Solara, Xeno, etc)
+      // internal PC, Mac and mobile only. WEAO tags free Windows executors (Solara, Xeno, etc)
       // as "wexecutor" but they're external, so on PC we keep paid executors only — that's the real internal set.
       const g = { pc: [], mac: [], mobile: [] };
       for (const e of list) {
-        if (!e.updateStatus) continue;
         if (e.extype === "wexecutor" && !e.free) g.pc.push(e.title);
         else if (e.extype === "mexecutor") g.mac.push(e.title);
         else if (e.extype === "aexecutor" || e.extype === "iexecutor") g.mobile.push(e.title);
       }
       const fld = (name, arr) => ({ name, value: [...new Set(arr)].sort().join("\n") || "—", inline: true });
       return i.editReply({ embeds: [brand(new EmbedBuilder()).setTitle("Supported Executors").setThumbnail(LOGO)
-        .setDescription("Every internal, Mac and mobile executor currently up to date on [WEAO](https://weao.xyz). Live list — external and patched executors aren't shown.")
+        .setDescription("Every executor ECC00 Hub supports.")
         .addFields(fld("💻 Internal (PC)", g.pc), fld("🍎 Mac", g.mac), fld("📱 Mobile", g.mobile))] });
     }
 
