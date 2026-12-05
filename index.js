@@ -804,11 +804,12 @@ async function onCommand(i) {
       await i.deferReply(); // WEAO fetch can take a second
       let list;
       try { list = await tracker.exploits(); } catch { return i.editReply({ content: "Couldn't reach WEAO, try again in a minute." }); }
-      // internal PC, Mac and mobile only; drop external (wexternal) and anything not updated for the current Roblox version
+      // internal PC, Mac and mobile only; drop out-of-date ones. WEAO tags free Windows executors (Solara, Xeno, etc)
+      // as "wexecutor" but they're external, so on PC we keep paid executors only — that's the real internal set.
       const g = { pc: [], mac: [], mobile: [] };
       for (const e of list) {
-        if (!e.updateStatus || e.extype === "wexternal") continue;
-        if (e.extype === "wexecutor") g.pc.push(e.title);
+        if (!e.updateStatus) continue;
+        if (e.extype === "wexecutor" && !e.free) g.pc.push(e.title);
         else if (e.extype === "mexecutor") g.mac.push(e.title);
         else if (e.extype === "aexecutor" || e.extype === "iexecutor") g.mobile.push(e.title);
       }
