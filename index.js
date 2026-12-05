@@ -800,13 +800,23 @@ async function onCommand(i) {
       return i.reply({ embeds: [brand(new EmbedBuilder()).setTitle("ECC00 Hub").setURL("https://eccohub.xyz")
         .setDescription("Scripts, keys and the loader — all at **[eccohub.xyz](https://eccohub.xyz)**").setImage(LOGO)] });
 
-    case "executors":
-      return i.reply({ embeds: [brand(new EmbedBuilder()).setTitle("Supported Executors").setThumbnail(LOGO)
-        .setDescription("ECC00 Hub runs on every major executor — **PC, Mac and Mobile**.\nAny executor with a full API (loadstring + hookfunction) works.")
-        .addFields(
-          { name: "💻 Internal (PC)", value: "Synapse Z\nWave\nRonix\nSeliware\nVelocity\nZenith\nAWP.gg\nSolara\nXeno", inline: true },
-          { name: "🍎 Mac", value: "Macsploit\nHydrogen\nRonix\nOpiumware", inline: true },
-          { name: "📱 Mobile (Android / iOS)", value: "Delta\nCodex\nArceus X\nHydrogen\nFluxus\nCryptic\nTrigon", inline: true })] });
+    case "executors": {
+      await i.deferReply(); // WEAO fetch can take a second
+      let list;
+      try { list = await tracker.exploits(); } catch { return i.editReply({ content: "Couldn't reach WEAO, try again in a minute." }); }
+      // internal PC, Mac and mobile only; drop external (wexternal) and anything not updated for the current Roblox version
+      const g = { pc: [], mac: [], mobile: [] };
+      for (const e of list) {
+        if (!e.updateStatus || e.extype === "wexternal") continue;
+        if (e.extype === "wexecutor") g.pc.push(e.title);
+        else if (e.extype === "mexecutor") g.mac.push(e.title);
+        else if (e.extype === "aexecutor" || e.extype === "iexecutor") g.mobile.push(e.title);
+      }
+      const fld = (name, arr) => ({ name, value: [...new Set(arr)].sort().join("\n") || "—", inline: true });
+      return i.editReply({ embeds: [brand(new EmbedBuilder()).setTitle("Supported Executors").setThumbnail(LOGO)
+        .setDescription("Every internal, Mac and mobile executor currently up to date on [WEAO](https://weao.xyz). Live list — external and patched executors aren't shown.")
+        .addFields(fld("💻 Internal (PC)", g.pc), fld("🍎 Mac", g.mac), fld("📱 Mobile", g.mobile))] });
+    }
 
     case "features":
       return i.reply({ ephemeral: true, embeds: [featuresEmbed()], components: [featuresMenu()] });
