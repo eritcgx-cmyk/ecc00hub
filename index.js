@@ -15,10 +15,10 @@ const GAME_FEATURES = require("./features.json"); // rebuilt from the script sou
 const FAQ_SEED = [
   ["My key is invalid or expired", "Keys last 24 hours and lock to one device. Grab a fresh one with the Get Key button in the key channel (or eccohub.xyz/key), then paste it into the loader."],
   ["How do I get a key?", "Verify once by typing the phrase the loader shows you in the verify channel. Then press Get Key, finish the checkpoints, copy your key and paste it into the ECC00 loader."],
-  ["Basic vs Basic+ vs ECC00 Private", "Basic (1 checkpoint): every free feature. Basic+ (2 checkpoints): Basic plus Free Draw, Hyper Draw, Sol's RNG and FTF Auto Farm. ECC00 Private (paid): everything, premium features included. See /features for any game."],
+  ["Basic vs Basic+ vs ECC00 Private", "Basic (1 checkpoint): every free feature. Basic+ (2 checkpoints): Basic plus Free Draw, Hyper Draw, Squid Game X, Sol's RNG and FTF Auto Farm. ECC00 Private (paid): everything, premium features included. See /features for any game."],
   ["This key is locked to another device", "Each key binds to the first device that runs it. Use Reset HWID in the key panel, then the same key works on your new device."],
   ["The script won't load / the loader does nothing", "Paste the whole loadstring and finish verify first. Sealed games load through our site, so give it a few seconds. Still stuck? Open a ticket."],
-  ["Premium features are greyed out", "Those need an ECC00 Private key; a free or Basic+ key shows them locked. Free Draw, Hyper Draw, Sol's RNG and FTF Auto Farm need Basic+."],
+  ["Premium features are greyed out", "Those need an ECC00 Private key; a free or Basic+ key shows them locked. Free Draw, Hyper Draw, Squid Game X, Sol's RNG and FTF Auto Farm need Basic+."],
   ["Do I have to verify every time?", "No. Your device stays linked after the first verify. You only paste a new key when the old one expires (24h)."],
   ["Is it safe? Will I get banned?", "Use any executor script at your own risk. We never ask for your password and never store it. Don't share your key with anyone."],
 ];
@@ -311,7 +311,7 @@ function gamesEmbed() {
     { name: `ECC00 Private (${paid.length})`, value: column(paid), inline: true },
     { name: `Basic + Private (${mid.length})`, value: column(mid), inline: true },
     { name: `Basic (${free.length})`, value: column(free), inline: true })
-    .setDescription("Plans: **Keyless**, **Basic** (1 checkpoint), **Basic+** (2 checkpoints, Free Draw, Hyper Draw, Sol's RNG, FTF Auto Farm), **ECC00 Private** (paid). `/features` lists every game's features by plan.");
+    .setDescription("Plans: **Keyless**, **Basic** (1 checkpoint), **Basic+** (2 checkpoints, Free Draw, Hyper Draw, Squid Game X, Sol's RNG, FTF Auto Farm), **ECC00 Private** (paid). `/features` lists every game's features by plan.");
 }
 
 // /features: pick a game, see what each plan gets
@@ -352,7 +352,7 @@ async function refreshBoard() {
 const BANNER = path.join(__dirname, "public", "getkey.gif");
 const PRICES = ["**Weekly** `2.50 USD` · `400 Robux`", "**Monthly** `6 USD` · `800 Robux`", "**Lifetime** `12 USD` · `1,500 Robux`"].join("\n");
 const PAYMENTS = "Bitcoin · Gift Cards · PayPal · Cash App · Venmo · Apple Pay · Robux";
-const BASIC_PLUS = "adds Free Draw, Hyper Draw, Sol's RNG and FTF Auto Farm";
+const BASIC_PLUS = "adds Free Draw, Hyper Draw, Squid Game X, Sol's RNG and FTF Auto Farm";
 const text = (t) => new TextDisplayBuilder().setContent(t);
 const row = (...b) => new ActionRowBuilder().addComponents(...b);
 const btn = (id, label, style = ButtonStyle.Secondary) => new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style);

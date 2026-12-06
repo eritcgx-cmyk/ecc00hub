@@ -16,4 +16,5 @@ module.exports = [
   { key: "freedraw", name: "Free Draw", place: 1547610457, freemium: true },
   { key: "hyperdraw", name: "Hyper Draw", place: 118868556321211, freemium: true },
   { key: "gakuran",  name: "Gakuran", paid: true, place: 128736949265057 },
+  { key: "squidgamex", name: "Squid Game X", place: 7559074529, freemium: true },
 ];
