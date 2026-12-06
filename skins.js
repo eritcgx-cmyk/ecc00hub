@@ -26,6 +26,9 @@ function clean(e) {
     if (Object.keys(snd).length) out.snd = snd;
   }
   if (e.dual === true) out.dual = true;
+  // Tool.Grip as 12 CFrame components: each weapon sits in the hand its own way
+  if (Array.isArray(e.g) && e.g.length === 12 && e.g.every((n) => typeof n === "number" && Number.isFinite(n) && Math.abs(n) < 50)) out.g = e.g;
+  if (e.hold && ASSET.test(String(e.hold).trim())) out.hold = String(e.hold).trim();
   return out;
 }
 
@@ -76,7 +79,13 @@ module.exports = function (app, express, client) {
     lastPost.set(ip, Date.now());
     let added = 0;
     for (const [id, e] of Object.entries(req.body || {}).slice(0, 40)) {
-      if (!/^[A-Za-z0-9_]{1,48}$/.test(id) || skins[id] || Object.keys(skins).length >= MAX_IDS) continue;
+      if (!/^[A-Za-z0-9_]{1,48}$/.test(id)) continue;
+      if (skins[id]) { // known skin saved before grips were: take only the hold, never the look
+        const c = !skins[id].g && clean({ ...skins[id], g: e && e.g, hold: e && e.hold });
+        if (c && c.g) { skins[id].g = c.g; if (c.hold) skins[id].hold = c.hold; added++; }
+        continue;
+      }
+      if (Object.keys(skins).length >= MAX_IDS) continue;
       const c = clean(e);
       if (c) { skins[id] = c; added++; }
     }
