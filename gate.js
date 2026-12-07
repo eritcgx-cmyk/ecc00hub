@@ -212,7 +212,8 @@ async function session(client, b) {
   if ((mode === "keyed" || mode === "discordkey") && !keyed) return { ok: false, need: "key", getKey: KEY_PAGE, reason: "This game needs a key.", ...about };
   // Only a paid key is premium (or /freepremium for that game). Free and Basic+ keys never are; Basic+ just
   // unlocks Auto Farm (the ticket's b flag).
-  const premium = jnkie.isPaid(tier) || Boolean(store.data.freePremium[game.key]);
+  // A single-game key ("game:rivals") is premium in its own game only; anywhere else it's a plain key.
+  const premium = jnkie.isPaid(tier) || jnkie.gameOf(tier) === game.key || Boolean(store.data.freePremium[game.key]);
   if (game.paid && !premium) return { ok: false, need: "key", getKey: KEY_PAGE, reason: `${game.name} needs a premium key.`, ...about };
   // min: "basic+" games (Free Draw) open with a Basic+ or premium key only
   if (game.min === "basic+" && !premium && tier !== "basic+") return { ok: false, need: "key", getKey: KEY_PAGE, reason: `${game.name} needs a Basic+ or Premium key.`, ...about };

@@ -32,7 +32,10 @@ const staffKey = (key) => STAFF.test(key.key_name || "");
 const planOf = (key) => key.is_premium ? tierOf(key)
   : staffKey(key) ? STAFF.exec(key.key_name)[1]
   : /basic\s*\+|plus/i.test(key.provider_name || "") ? "basic+" : "free";
-const isPaid = (plan) => plan !== "free" && plan !== "basic+";
+// A single-game key ("ECC00 game:rivals", sold lifetime) is ECC00 Private in that one game only. It is NOT
+// isPaid: isPaid means full Premium in every game (premium role, Premium redeems, the gate's premium flag).
+const gameOf = (plan) => (/^game:([a-z0-9_]+)$/.exec(plan || "") || [])[1] || null;
+const isPaid = (plan) => plan !== "free" && plan !== "basic+" && !gameOf(plan);
 
 // When a key stops. Checkpoint keys last freeKeyHours from creation, whatever end date JNKIE gave them.
 function endsAt(key) {
@@ -46,7 +49,7 @@ const active = (key) => Boolean(key && !key.is_invalidated && !expired(key));
 
 const keysFor = async (discordId) => (await api("GET", `/keys?discord_id=${discordId}&limit=100`)).keys || [];
 // A user's main key: active beats dead, then the better plan, then the later end, then the newer one.
-const rank = (k) => [active(k) ? 1 : 0, isPaid(planOf(k)) ? 2 : planOf(k) === "basic+" ? 1 : 0,
+const rank = (k) => [active(k) ? 1 : 0, isPaid(planOf(k)) ? 3 : gameOf(planOf(k)) ? 2 : planOf(k) === "basic+" ? 1 : 0,
   endsAt(k) ? Date.parse(endsAt(k)) : Infinity, Date.parse(k.created_at) || 0];
 function best(keys) {
   return [...keys].sort((a, b) => {
@@ -112,12 +115,12 @@ async function whitelist(discordId, tier, minutes) {
 
 // /generatekey: the key is made dead ("pending") and only starts working, and counting down, once someone
 // redeems it. Pending keys are invalidated and not premium, so the raw key is useless in any loader.
-const PENDING = /^ECC00 pending (free|basic\+|premium) (\d+)$/; // minutes, 0 = lifetime
+const PENDING = /^ECC00 pending (free|basic\+|premium|game:[a-z0-9_]+) (\d+)$/; // minutes, 0 = lifetime
 const isPending = (key) => PENDING.test(key?.key_name || "");
 async function generate(plan, minutes) {
   // free keys use the Basic+ provider too: the premium one covers the paid games' JNKIE scripts
   const { key } = await api("POST", "/keys", {
-    provider_id: plan === "premium" ? PROVIDER_ID : BASIC_PLUS_PROVIDER,
+    provider_id: plan === "premium" || gameOf(plan) ? PROVIDER_ID : BASIC_PLUS_PROVIDER,
     key_name: `ECC00 pending ${plan} ${minutes || 0}`,
     is_premium: false,
     validity_minutes: null,
@@ -147,7 +150,7 @@ async function redeem(discordId, value) {
     }
     const plan = m[1], minutes = Number(m[2]);
     const mine = best((await keysFor(discordId)).filter((k) => active(k)
-      && (plan === "premium" ? isPaid(planOf(k)) : staffKey(k) && planOf(k) === plan)));
+      && (plan === "premium" ? isPaid(planOf(k)) : gameOf(plan) ? planOf(k) === plan : staffKey(k) && planOf(k) === plan)));
     if (mine && !mine.expires_at) throw new Error("You already have this plan for life. The key wasn't used.");
     if (mine) {
       const ends = minutes ? until(minutes, Date.parse(mine.expires_at)) : null;
@@ -164,8 +167,8 @@ async function redeem(discordId, value) {
       return { ...mine, expires_at: ends };
     }
     const set = {
-      key_name: plan === "premium" ? "ECC00 premium" : `ECC00 staff ${plan}`,
-      is_premium: plan === "premium",
+      key_name: plan === "premium" ? "ECC00 premium" : gameOf(plan) ? `ECC00 ${plan}` : `ECC00 staff ${plan}`,
+      is_premium: plan === "premium" || Boolean(gameOf(plan)), // JNKIE's premium flag lets it run the game's JNKIE script
       is_invalidated: false,
       discord_id: String(discordId),
       ...deadline(until(minutes)),
@@ -232,4 +235,4 @@ async function unblacklist(key) {
 const remove = (key) => api("DELETE", `/keys/${key.id}`);
 const ping = () => api("GET", "/services").then((d) => (d.services || d).length);
 
-module.exports = { remove, endsAt, best, isPaid, isPending, staffKey, keysFor, generate, redeem, tempKeys, lapsed, planOf, ready, ping, keyFor, keyByValue, whitelist, basicPlusKey, unwhitelist, resetHwid, blacklist, unblacklist, tierOf, active, expired, hwidsOf };
+module.exports = { remove, endsAt, best, isPaid, gameOf, isPending, staffKey, keysFor, generate, redeem, tempKeys, lapsed, planOf, ready, ping, keyFor, keyByValue, whitelist, basicPlusKey, unwhitelist, resetHwid, blacklist, unblacklist, tierOf, active, expired, hwidsOf };

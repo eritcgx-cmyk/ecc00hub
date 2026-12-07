@@ -68,6 +68,16 @@ const row = (v) => db.find((x) => x.key_value === v);
     k = await j.redeem("500", await j.generate(plan, 1440));
     assert.ok(j.planOf(k) === plan && !k.is_premium && !j.isPaid(j.planOf(k)));
   }
+  // single-game keys: premium on JNKIE (it runs that game's JNKIE script) but not full Premium for us
+  const g1 = await j.generate("game:rivals", 0);
+  assert.ok(!j.active(row(g1)) && !row(g1).is_premium, "unredeemed game key is dead");
+  k = await j.redeem("800", g1);
+  assert.ok(j.active(k) && k.is_premium && j.planOf(k) === "game:rivals" && !j.isPaid(j.planOf(k)) && k.expires_at === null, "lifetime Rivals key");
+  await assert.rejects(j.redeem("800", await j.generate("game:rivals", 0)), /for life/, "second lifetime Rivals key isn't used");
+  // a game key holder buying Premium gets a separate Premium key, not their Rivals key extended
+  k = await j.redeem("800", await j.generate("premium", 1440));
+  assert.ok(j.planOf(k) === "premium" && k.key_value !== g1 && j.planOf(row(g1)) === "game:rivals");
+  assert.equal(j.planOf(await j.keyFor("800")), "premium", "Premium outranks a game key");
   k = await j.whitelist("600", "premium", 3 * 1440);
   assert.equal(days(row(k.key_value)), 3, "whitelist always stores an end date");
   assert.ok((await j.tempKeys()).some((x) => x.discord_id === "600"));

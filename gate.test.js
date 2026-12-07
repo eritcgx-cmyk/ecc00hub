@@ -13,6 +13,7 @@ const KEYS = {
   "PENDINGKEY1": { key_value: "PENDINGKEY1", is_premium: false, is_invalidated: true, key_name: "ECC00 pending premium 10080", created_at: new Date().toISOString() },
   "STAFFPLUS01": { key_value: "STAFFPLUS01", is_premium: false, key_name: "ECC00 staff basic+", created_at: new Date(Date.now() - 48 * 3600e3).toISOString(), expires_at: new Date(Date.now() + 1e7).toISOString() },
   "BASICPLUS01": { key_value: "BASICPLUS01", is_premium: false, provider_name: "ECC00 Basic+", discord_id: "99", created_at: new Date().toISOString() },
+  "RIVALSKEY01": { key_value: "RIVALSKEY01", is_premium: true, key_name: "ECC00 game:rivals", discord_id: "77", created_at: new Date().toISOString() },
 };
 jnkie.keyByValue = async (v) => KEYS[v] || null;
 const client = { users: { fetch: async (id) => ({ username: "owner" + id, displayAvatarURL: () => "pfp" }) }, channels: { cache: new Map() } };
@@ -21,6 +22,7 @@ gate._setForTest({ send: async () => ({ delete: async () => {} }) }, [
   { key: "mm2", name: "Murder Mystery 2", file: "mm2.lua", places: [142823291] },
   { key: "da_hood", name: "Da Hood", file: "dahood.lua", places: [2788229376], paid: true },
   { key: "freedraw", name: "Free Draw", file: "freedraw.lua", places: [1547610457], min: "basic+" },
+  { key: "rivals", name: "Rivals", file: "rivals.lua", places: [17625359962], paid: true },
 ]);
 const s = gate.settings();
 const ask = (o) => gate.session(client, { robloxId: "1", hwid: "pc-a", placeId: "893973440", ...o });
@@ -64,6 +66,15 @@ const ask = (o) => gate.session(client, { robloxId: "1", hwid: "pc-a", placeId: 
 
   assert.equal((await ask({ placeId: "2788229376", key: "FREEKEY0001", hwid: "pc-a" })).need, "key", "paid game refuses free keys");
   assert.ok((await ask({ placeId: "2788229376", key: "PREMIUMKEY1" })).ok, "paid game takes premium");
+  // single-game key: ECC00 Private in Rivals only
+  {
+    const r = await ask({ placeId: "17625359962", key: "RIVALSKEY01", hwid: "pc-r" });
+    assert.ok(r.ok && r.premium && r.plan === "ECC00 Private", "Rivals key opens Rivals as ECC00 Private");
+    assert.equal((await ask({ placeId: "2788229376", key: "RIVALSKEY01", hwid: "pc-r" })).need, "key", "Rivals key is refused in another paid game");
+    const f = await ask({ placeId: "893973440", key: "RIVALSKEY01", hwid: "pc-r" });
+    assert.ok(!f.premium, "Rivals key is not premium in a free game");
+    assert.ok((await ask({ placeId: "17625359962", key: "PREMIUMKEY1" })).ok, "full Premium still opens Rivals");
+  }
   // Free Draw (min basic+): nothing below Basic+ gets a ticket, Basic+ gets no premium flag
   const fd = (key) => ask({ placeId: "1547610457", key });
   s.modes.freedraw = "keyless";
@@ -140,5 +151,10 @@ const ask = (o) => gate.session(client, { robloxId: "1", hwid: "pc-a", placeId: 
   a.strictEqual(planOf({ is_premium: false, provider_name: "ECC00 Free Key" }), "free");
   a.strictEqual(planOf({ is_premium: false }), "free");
   a.strictEqual(planOf({ is_premium: true, key_name: "ECC00 premium", provider_name: "ECC00 Premium" }), "premium");
+  const { isPaid, gameOf } = require("./jnkie");
+  a.strictEqual(planOf({ is_premium: true, key_name: "ECC00 game:rivals" }), "game:rivals");
+  a.strictEqual(gameOf("game:rivals"), "rivals");
+  a.strictEqual(isPaid("game:rivals"), false, "a single-game key is not full Premium");
+  a.strictEqual(isPaid("premium"), true);
   console.log("plans ok");
 }

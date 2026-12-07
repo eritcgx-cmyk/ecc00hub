@@ -351,6 +351,8 @@ async function refreshBoard() {
 // ---------------------------------------------------------------- panels
 const BANNER = path.join(__dirname, "public", "getkey.gif");
 const PRICES = ["**Weekly** `2.50 USD` · `400 Robux`", "**Monthly** `6 USD` · `800 Robux`", "**Lifetime** `12 USD` · `1,500 Robux`"].join("\n");
+// one game only: ECC00 Private in the game you pick, for life (key plan "game:<key>")
+const SINGLE = "**Single game** `7 USD` lifetime · ECC00 Private in one game you pick";
 const PAYMENTS = "Bitcoin · Gift Cards · PayPal · Cash App · Venmo · Apple Pay · Robux";
 const BASIC_PLUS = "adds Free Draw, Hyper Draw, Squid Game X, Sol's RNG and FTF Auto Farm";
 const text = (t) => new TextDisplayBuilder().setContent(t);
@@ -367,7 +369,7 @@ const cardMsg = (c) => ({ flags: MessageFlags.IsComponentsV2, components: [c], f
 
 function getKeyPanel() {
   return cardMsg(card()
-    .addTextDisplayComponents(text(`## Premium\n${PRICES}\n\nEvery premium feature in every game.`))
+    .addTextDisplayComponents(text(`## Premium\n${PRICES}\n\nEvery premium feature in every game.\n\n${SINGLE}`))
     .addActionRowComponents(row(btn("ticket:buy", "Buy Premium", ButtonStyle.Primary)))
     .addSeparatorComponents(new SeparatorBuilder())
     .addTextDisplayComponents(text(`### FREE ACCESS\n**Free** 1 checkpoint, all free features, ${gate.settings().freeKeyHours || 24} hours\n**Basic+** 2 checkpoints, ${BASIC_PLUS}, ${gate.settings().freeKeyHours || 24} hours`))
@@ -379,7 +381,7 @@ function getKeyPanel() {
 function pricesPanel() {
   const hours = gate.settings().freeKeyHours || 24;
   return cardMsg(card()
-    .addTextDisplayComponents(text(`## Premium\n${PRICES}\n\nEvery premium feature in every game.`))
+    .addTextDisplayComponents(text(`## Premium\n${PRICES}\n\nEvery premium feature in every game.\n\n${SINGLE}`))
     .addTextDisplayComponents(text(`### WE ACCEPT\n${PAYMENTS}`))
     .addActionRowComponents(row(btn("ticket:buy", "Buy Premium", ButtonStyle.Primary)))
     .addSeparatorComponents(new SeparatorBuilder())
@@ -392,6 +394,7 @@ function pricesPanel() {
       "**How do I use my key?** Redeem it in the control panel, then press Get Script.",
       "**Why is a feature greyed out?** It needs a higher plan. Locked features say which one.",
       "**Is my key tied to my device?** Yes, one device per key. Reset HWID in the control panel when you switch.",
+      "**What's a single game key?** ECC00 Private in one game you pick, for life, 7 USD. Rivals is ECC00 Private only.",
     ].join("\n"))));
 }
 
@@ -407,7 +410,11 @@ function controlPanel() {
 }
 
 const PLAN_NAME = { free: "Free", "basic+": "Basic+" };
-const planName = (key) => { const p = jnkie.planOf(key); return PLAN_NAME[p] || p[0].toUpperCase() + p.slice(1); };
+const planName = (key) => {
+  const p = jnkie.planOf(key), g = jnkie.gameOf(p);
+  if (g) return `ECC00 Private: ${(allGames().find((x) => x.key === g) || { name: g }).name} only`;
+  return PLAN_NAME[p] || p[0].toUpperCase() + p.slice(1);
+};
 const { endsAt } = jnkie;
 const full = (iso) => (iso ? `<t:${Math.floor(new Date(iso) / 1000)}:f>\n${when(iso)}` : "Never");
 
@@ -539,9 +546,10 @@ const buildCmds = () => [
       .addChoices({ name: "Control panel", value: "control" }, { name: "Get key", value: "getkey" }, { name: "Prices & FAQ", value: "prices" }, { name: "Invite rewards", value: "invites" })),
   new SlashCommandBuilder().setName("generatekey").setDescription("Make keys people redeem in the panel").setDefaultMemberPermissions(staff)
     .addStringOption((o) => o.setName("plan").setDescription("Plan").setRequired(true)
-      .addChoices({ name: "Free", value: "free" }, { name: "Basic+", value: "basic+" }, { name: "Premium", value: "premium" }))
+      .addChoices({ name: "Free", value: "free" }, { name: "Basic+", value: "basic+" }, { name: "Premium", value: "premium" }, { name: "Single game (ECC00 Private, one game)", value: "game" }))
     .addStringOption((o) => o.setName("duration").setDescription("Starts when redeemed: 3d, 1w, 1mo, 1y or lifetime").setRequired(true))
-    .addIntegerOption((o) => o.setName("amount").setDescription("How many (default 1)").setMinValue(1).setMaxValue(20)),
+    .addIntegerOption((o) => o.setName("amount").setDescription("How many (default 1)").setMinValue(1).setMaxValue(20))
+    .addStringOption((o) => o.setName("game").setDescription("Single game keys: which game").addChoices(...gameChoices())),
   new SlashCommandBuilder().setName("hwidcooldown").setDescription("How often members can reset their HWID").setDefaultMemberPermissions(staff)
     .addStringOption((o) => o.setName("duration").setDescription("e.g. 12h or 1d (default 1d)")),
   new SlashCommandBuilder().setName("tempkeys").setDescription("List premium users on a timed key").setDefaultMemberPermissions(staff)
@@ -760,8 +768,13 @@ async function onCommand(i) {
 
     case "generatekey": {
       await i.deferReply({ ephemeral: true });
-      const plan = o.getString("plan"), minutes = parseDuration(o.getString("duration"));
+      let plan = o.getString("plan");
+      const minutes = parseDuration(o.getString("duration"));
       if (minutes === 0 || minutes > 5_256_000) return i.editReply({ content: "Use a duration from 1m to 10y, or lifetime." });
+      if (plan === "game") { // ECC00 Private in one game only
+        if (!o.getString("game")) return i.editReply({ content: "Pick the game for a single game key." });
+        plan = `game:${o.getString("game")}`;
+      }
       // all at once, so the reply is quick and never has to go through the slow route
       const made = await Promise.allSettled(Array.from({ length: o.getInteger("amount") || 1 }, () => jnkie.generate(plan, minutes)));
       const keys = made.filter((r) => r.status === "fulfilled").map((r) => r.value);
@@ -1088,7 +1101,7 @@ async function openTicket(i, action) {
   await ch.send({
     content: `${i.user}`,
     embeds: [brand(new EmbedBuilder()).setTitle(action === "buy" ? "Buy Premium" : "Ticket opened")
-      .setDescription(action === "buy" ? `${PRICES}\n\nSay which length you want and how you'd like to pay. Staff will be with you soon.`
+      .setDescription(action === "buy" ? `${PRICES}\n${SINGLE}\n\nSay which plan you want (and which game, for a single game key) and how you'd like to pay. Staff will be with you soon.`
         : "Tell us what you need and staff will be with you soon. Press Close when you're done.")],
     components: [new ActionRowBuilder().addComponents(
       new ButtonBuilder().setCustomId("ticket:close").setLabel("Close").setStyle(ButtonStyle.Danger))],
