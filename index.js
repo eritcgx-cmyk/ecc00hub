@@ -214,6 +214,20 @@ app.post("/api/admin", express.json({ limit: "4kb" }), async (req, res) => {
       } catch (e) { out.push({ plan, ok: false, error: e.message }); }
       if (made) await jnkie.keyByValue(made).then((k) => k && jnkie.remove(k)).catch(() => {});
     }
+    // single-game key: ECC00 Private in Rivals, refused in Da Hood (another paid game)
+    let made;
+    try {
+      made = await jnkie.generate("game:rivals", 0);
+      await jnkie.redeem(who, made);
+      const k = await jnkie.keyByValue(made);
+      const r = await gate.session(client, { robloxId: "1", hwid: "redeemtest", placeId: "17625359962", key: made });
+      gate.resetBind(made);
+      const d = await gate.session(client, { robloxId: "1", hwid: "redeemtest", placeId: "2788229376", key: made });
+      gate.resetBind(made);
+      out.push({ plan: "game:rivals", ok: jnkie.planOf(k) === "game:rivals" && k.is_premium && r.ok && r.plan === "ECC00 Private" && !d.ok,
+        got: jnkie.planOf(k), rivals: r.ok ? r.plan : r.reason, dahood: d.ok ? d.plan : d.reason });
+    } catch (e) { out.push({ plan: "game:rivals", ok: false, error: e.message }); }
+    if (made) await jnkie.keyByValue(made).then((k) => k && jnkie.remove(k)).catch(() => {});
     return res.json(out);
   } else if (action === "tempkeys") { // read-only: premium keys with a length; never returns key values
     return res.json((await jnkie.tempKeys()).map((k) => ({ discordId: k.discord_id, plan: jnkie.planOf(k), created: k.created_at, ends: k.expires_at, minutes: k.validity_minutes, noEnd: k.noEnd })));
@@ -241,6 +255,24 @@ app.post("/api/admin", express.json({ limit: "4kb" }), async (req, res) => {
   } else if (action === "notify") { // value: { text, game }
     const n = await changelog.notify((value || {}).text, (value || {}).game);
     return res.json({ ok: true, notice: n });
+  } else if (action === "repanel") {
+    // refresh the posted Prices & FAQ and Get key panels in place (after a price change): the bot's own
+    // Components V2 messages with the "## Premium" block, newest 50 per channel; WE ACCEPT = the Prices panel
+    const guild = store.home(client);
+    const edited = [];
+    for (const ch of guild ? guild.channels.cache.values() : []) {
+      if (!ch.isTextBased() || ch.isThread?.()) continue;
+      const msgs = await ch.messages.fetch({ limit: 50 }).catch(() => null);
+      for (const m of msgs ? msgs.values() : []) {
+        if (m.author.id !== client.user.id) continue;
+        const flat = JSON.stringify(m.components.map((c) => c.toJSON()));
+        if (!flat.includes("## Premium")) continue;
+        const panel = flat.includes("### WE ACCEPT") ? pricesPanel() : getKeyPanel();
+        await m.edit({ components: panel.components, files: panel.files, attachments: [], allowedMentions: { parse: [] } });
+        edited.push(`#${ch.name}`);
+      }
+    }
+    return res.json({ ok: true, edited });
   } else if (action === "update" || action === "retract") {
     // update: { game, version, type, added, improved, fixed, removed, private, channel, ping }
     // retract: { game, channel, title, notice, minutes } - deletes the bot's posts titled `title` from the last
