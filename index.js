@@ -33,7 +33,7 @@ const lazy = require("./lazy");
 const invites = require("./invites");
 
 const { DISCORD_BOT_TOKEN, PORT = 10000 } = process.env;
-const PUBLIC_URL = (process.env.PUBLIC_URL || "").replace(/\/$/, ""); // this service's own https url
+const PUBLIC_URL = (process.env.PUBLIC_URL || process.env.RENDER_EXTERNAL_URL || "").replace(/\/$/, ""); // this service's own https url
 const HUB_LOADER = process.env.HUB_LOADER || "https://eccohub.xyz/loader.lua";
 const LOGO = "https://eccohub.xyz/ecco_symbol.png";
 const EMBED = 0x0b0b0b; // near-black; Discord treats 0x000000 as "no colour"
