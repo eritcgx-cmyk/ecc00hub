@@ -255,6 +255,25 @@ app.post("/api/admin", express.json({ limit: "4kb" }), async (req, res) => {
   } else if (action === "notify") { // value: { text, game }
     const n = await changelog.notify((value || {}).text, (value || {}).game);
     return res.json({ ok: true, notice: n });
+  } else if (action === "presence") { // value: { reset: true } or { type, text, presence } - same as /status
+    const v = value || {};
+    if (v.reset) fixedStatus = null;
+    else if (v.text) fixedStatus = { name: String(v.text), type: ACT[v.type] ?? ACT.watching, presence: v.presence || "online" };
+    applyStatus();
+    return res.json({ ok: true, presence: client.user?.presence?.status, activity: client.user?.presence?.activities?.[0]?.name, fixed: fixedStatus });
+  } else if (action === "invitepanel") { // repost Invite Rewards: delete the bot's old panel, post the new one in its place
+    const guild = store.home(client);
+    const reposted = [];
+    for (const ch of guild ? guild.channels.cache.values() : []) {
+      if (!ch.isTextBased() || ch.isThread?.()) continue;
+      const msgs = await ch.messages.fetch({ limit: 50 }).catch(() => null);
+      const old = msgs ? [...msgs.values()].filter((m) => m.author.id === client.user.id && m.embeds[0]?.title === "Invite Rewards") : [];
+      if (!old.length) continue;
+      for (const m of old) await m.delete().catch(() => {});
+      await ch.send(invites.panel());
+      reposted.push(`#${ch.name}`);
+    }
+    return res.json({ ok: true, reposted });
   } else if (action === "repanel") {
     // refresh the posted Prices & FAQ and Get key panels in place (after a price change): the bot's own
     // Components V2 messages with the "## Premium" block, newest 50 per channel; WE ACCEPT = the Prices panel
@@ -1141,7 +1160,8 @@ async function openTicket(i, action) {
   i.editReply(`Ticket opened: ${ch}`).catch(() => {}); // nice to have, the ping is what counts
 }
 
-invites.init({ brand, LOGO, jnkie, premiumRole, verifyChannel: () => gate.settings().verifyChannel });
+invites.init({ brand, LOGO, jnkie, premiumRole, verifyChannel: () => gate.settings().verifyChannel,
+  isLinked: (id) => [...gate.links.values()].some((l) => l.discordId === id) });
 gate.setOnLinked(invites.onLinked);
 
 client.on(Events.MessageCreate, (m) => gate.onMessage(m).catch((e) => console.error("verify:", e.message)));

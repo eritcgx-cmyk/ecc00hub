@@ -6,12 +6,11 @@ const inv = require("./invites");
 const { tierFor, nextTier, S, uses } = inv._test;
 
 (async () => {
-  assert.equal(tierFor(4), null);
-  assert.equal(tierFor(5).label, "1 day");
-  assert.equal(tierFor(12).label, "3 days");
-  assert.equal(tierFor(25).label, "1 month");
-  assert.equal(nextTier(12).need, 15);
-  assert.equal(nextTier(20), null);
+  assert.equal(tierFor(2), null);
+  assert.equal(tierFor(3).label, "7 days"); // 3 verified invites = a week
+  assert.equal(tierFor(25).label, "7 days"); // one reward only
+  assert.equal(nextTier(1).need, 3);
+  assert.equal(nextTier(3), null);
 
   const s = S();
   s.codes.abc = "inviter";

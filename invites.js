@@ -1,23 +1,22 @@
 // Invite rewards. Every member gets one personal invite to the verify channel. A join through it only counts once
 // that person links the script with their phrase, is new to the server and has a Discord account 7+ days old.
-// Claiming gives the best reward reached as Premium time on their account; leftover invites carry over.
+// 3 verified invites = 7 days of Premium, once per Discord account, and the one claiming must be verified too.
 // Everything lives in store.data.invites (the #ecc00-data message), so deploys don't reset anyone.
 const { ChannelType, PermissionFlagsBits, EmbedBuilder, ActionRowBuilder, ButtonBuilder, ButtonStyle } = require("discord.js");
 const store = require("./store");
 
-const TIERS = [ // best first
-  { need: 20, label: "1 month", minutes: 30 * 1440 },
-  { need: 15, label: "7 days", minutes: 7 * 1440 },
-  { need: 10, label: "3 days", minutes: 3 * 1440 },
-  { need: 5, label: "1 day", minutes: 1440 },
-];
+const TIERS = [{ need: 3, label: "7 days", minutes: 7 * 1440 }]; // one reward, one claim per account
 const MIN_AGE = 7 * 86400_000;
 const tierFor = (n) => TIERS.find((t) => n >= t.need) || null;
 const nextTier = (n) => [...TIERS].reverse().find((t) => n < t.need) || null;
 
 // codes: invite code -> inviter, pending: joiner -> inviter (joined, not linked yet), valid: inviter -> unclaimed,
 // total: inviter -> lifetime, credited: joiner -> inviter (counted once, ever), seen: members who left (rejoins don't count)
-const S = () => (store.data.invites ||= { codes: {}, pending: {}, valid: {}, total: {}, credited: {}, seen: {} });
+const S = () => {
+  const s = (store.data.invites ||= { codes: {}, pending: {}, valid: {}, total: {}, credited: {}, seen: {} });
+  s.claimed ||= {}; // discordId -> when they took their one reward
+  return s;
+};
 const uses = new Map(); // invite code -> uses, to see which invite a join came through
 let deps = {};
 let queue = Promise.resolve(); // joins one at a time, or two joins at once could read the same use counts
@@ -86,18 +85,19 @@ async function onLinked(discordId) {
 
 function panel() {
   const { brand, LOGO } = deps;
-  const rewards = [...TIERS].reverse().map((t) => `**${t.need} invites** — ${t.label} Premium`).join("\n");
+  const rewards = "**3 invites** — 7 days Premium (one per account)";
   return {
     embeds: [brand(new EmbedBuilder()).setTitle("Invite Rewards").setThumbnail(LOGO)
       .setDescription(`Invite friends and earn free **Premium**.\n\n${rewards}\n\n**How it works**\n`
-        + "1. Press **Create Link** to get your personal invite.\n"
-        + "2. Your friend joins and links the script by typing their phrase in the verify channel.\n"
-        + "3. Press **Claim Reward** once you have enough invites.")
+        + "1. Verify yourself: link the script by typing your phrase in the verify channel.\n"
+        + "2. Press **Create Link** to get your personal invite.\n"
+        + "3. Each friend joins and verifies the same way.\n"
+        + "4. Press **Claim Reward** at 3 verified invites.")
       .addFields(
         { name: "Why isn't my invite counting?", value: "It counts once your friend links the script with their phrase. Until then it shows as pending in Get Stats." },
         { name: "Who doesn't count?", value: "You, people who were in the server before, and Discord accounts under 7 days old." },
-        { name: "What happens when I claim?", value: "You get the best reward you have enough invites for. Those invites are used up and any extra carry over." },
-        { name: "I already have Premium", value: "The reward adds onto your current time. Lifetime Premium can't be extended, so your invites are kept." },
+        { name: "How many times can I claim?", value: "Once per Discord account. You and all 3 friends need to be verified." },
+        { name: "I already have Premium", value: "The week adds onto your current time. Lifetime Premium can't be extended, so you can't claim." },
         { name: "My friend left the server", value: "Once an invite has counted it stays counted." })],
     components: [new ActionRowBuilder().addComponents(
       new ButtonBuilder().setCustomId("inv:stats").setLabel("Get Stats").setStyle(ButtonStyle.Secondary),
@@ -134,6 +134,8 @@ async function button(i, action) {
   }
   if (action === "claim") {
     if (claiming.has(id)) return i.reply({ ephemeral: true, content: "Already claiming, wait a second." });
+    if (s.claimed[id]) return i.reply({ ephemeral: true, content: "You already claimed your invite reward. It's one per account." });
+    if (deps.isLinked && !deps.isLinked(id)) return i.reply({ ephemeral: true, content: "Verify first: link the script by typing your phrase in the verify channel, then claim." });
     const t = tierFor(s.valid[id] || 0);
     if (!t) return i.reply({ ephemeral: true, content: `You need ${TIERS[TIERS.length - 1].need} valid invites to claim. You have ${s.valid[id] || 0}.` });
     claiming.add(id);
@@ -149,6 +151,7 @@ async function button(i, action) {
         throw e;
       }
       s.valid[id] -= t.need;
+      s.claimed[id] = Date.now();
       await store.save();
       await deps.premiumRole(i.guild, id, true);
       const ends = done.expires_at ? `<t:${Math.floor(Date.parse(done.expires_at) / 1000)}:R>` : "never";
@@ -156,7 +159,7 @@ async function button(i, action) {
       log?.send({ embeds: [deps.brand(new EmbedBuilder()).setTitle("Invite reward claimed")
         .setDescription(`${i.user} claimed **${t.label} Premium** for ${t.need} invites.\nLeft: ${s.valid[id]} · all time: ${s.total[id] || 0} · Premium ends ${ends}`).setTimestamp()] })
         .catch((e) => console.error("invite log:", e.message));
-      return i.editReply({ content: `You got **${t.label} Premium**. It ends ${ends}. ${s.valid[id]} invite(s) carried over.` });
+      return i.editReply({ content: `You got **${t.label} Premium**. It ends ${ends}.` });
     } finally { claiming.delete(id); }
   }
 }
